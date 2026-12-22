@@ -2487,35 +2487,46 @@ function coach(r){
   fallbackLocal(q);
  }
 }
-async function generateDreamSteps(dream){
- const system=[
-  'You are Ақбарс, the ARMAN AI planner.',
-  'Use the user message as a dream and its constraints.',
-  'Create exactly three achievable, safe actions that build on each other.',
-  'The first action should be possible today with resources the user already has.',
-  'Avoid personal data, external links and invented app features.',
-  'Return only a JSON array with three objects. Each object has string fields "title" and "detail".',
-  'Write both fields in natural Kazakh. Keep each title under 85 characters and each detail under 300.',
-  'Output exactly one short sentence per detail. If a dream is unsafe, suggest safe alternative steps.'
- ].join('\n');
- const reply=await callGemini({
-  system,
-  contents:[{role:'user',parts:[{text:dream}]}],
-  maxTokens:750,
-  temperature:0.35
- });
+function parseDreamSteps(reply){
  const start=reply.indexOf('['),end=reply.lastIndexOf(']');
  if(start<0||end<=start)throw new Error('Expected a plan array');
  const plan=JSON.parse(reply.slice(start,end+1));
  if(!Array.isArray(plan)||plan.length!==3)throw new Error('Expected three steps');
- const steps=plan.map(step=>{
-  const title=typeof step?.title==='string'?step.title.trim():'';
-  const detail=typeof step?.detail==='string'?step.detail.trim():'';
+ const steps=plan.map(pair=>{
+  if(!Array.isArray(pair)||pair.length!==2||pair.some(value=>typeof value!=='string')){
+   throw new Error('Expected a title and detail in each step');
+  }
+  const [title,detail]=pair.map(value=>value.trim());
   if(!title||title.length>85||!detail||detail.length>300)throw new Error('Invalid step');
   return {title,detail};
  });
  if(new Set(steps.map(step=>step.title.toLowerCase())).size!==3)throw new Error('Repeated steps');
  return steps;
+}
+async function generateDreamSteps(dream){
+ const format='Use this exact JSON structure with your own text: [["Қадам 1 атауы","Не істеу керек"],["Қадам 2 атауы","Не істеу керек"],["Қадам 3 атауы","Не істеу керек"]].';
+ const system=[
+  'You are Ақбарс, the ARMAN AI planner. Use the user message as a dream and its constraints.',
+  'Create exactly three safe, achievable actions that build on each other.',
+  'Offer actions the user can do with available resources. Avoid purchases if they lack a budget.',
+  'Do not request personal data, include links, or assign dates. The app assigns dates.',
+  'Write both fields in natural Kazakh. Keep titles under 85 characters and details under 300.',
+  'Use exactly one short sentence per detail. If a dream is unsafe, propose safe alternative steps.',
+  'Return only the JSON array. Each inner array contains exactly two strings: title, detail.',
+  format
+ ].join('\n');
+ const request={
+  system,
+  contents:[{role:'user',parts:[{text:dream}]}],
+  maxTokens:750,
+  temperature:0.25
+ };
+ const reply=await callGemini(request);
+ try{return parseDreamSteps(reply)}
+ catch{
+  const retry=await callGemini({...request,system:system+'\n'+format,temperature:0.1});
+  return parseDreamSteps(retry);
+ }
 }
 function makeDream(text,aiSteps){
  const guess=analyze(text),r={id:Date.now().toString(36),text:text.trim(),topic:guess.topic,limits:guess.barriers.length?guess.barriers:['start'],done:[false,false,false],messages:[]};
