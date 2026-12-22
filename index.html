@@ -782,7 +782,7 @@ let stopTrail=()=>{};
 function trail(r){
  const demo=!r;
  let plan=r||{id:'demo',topic:'speech',limits:['fear'],done:[false,false,false],text:t(examples[2][2])};
- const c=catalog[plan.topic].map(t),titles=stepTitles(plan);
+ const c=catalog[plan.topic].map(t),steps=planSteps(plan);
  let step=0,pos=0,target=0,frame=0,movedAt=0,dirty=true,resize=true,touch=null,opening=false;
  const previous=r?'r/'+r.id:'home';
  main.innerHTML=`<section id="trail"><canvas id="forest" aria-hidden="true"></canvas><div class="shade"></div>
@@ -801,14 +801,13 @@ function trail(r){
  }
  function show(){
   const count=plan.done.filter(Boolean).length,final=step===3,topic=c[0];
-  const title=final?t(count===3?'Твой снежный шар|Сенің қарлы шарың':'Огни твоей мечты|Арманыңның шамдары'):titles[step];
-  const details=[plan.topic==='photo'?t('Помести звезду на ёлке в кольцо видоискателя. Кадр сохранится в твоём плане.|Шырша жұлдызын шеңберге келтір. Кадр жоспарыңда сақталады.'):c[plan.limits.includes('tools')?3:2],c[5],c[7]];
-  const body=final?(count===3?t('Все три шага пройдены! Потряси снежный шар и открой свой подарок.|Үш қадам жасалды! Қарлы шарды шайқап, сыйлығыңды аш.'):t('За каждый выполненный шаг на ёлке загорается новая гирлянда. Зажги все три, чтобы открыть подарок.|Әр қадам шыршада тағы бір шам тізбегін жағады. Сыйлықты ашу үшін үшеуін де жақ.')):details[step];
+  const title=final?t(count===3?'Твой снежный шар|Сенің қарлы шарың':'Огни твоей мечты|Арманыңның шамдары'):steps[step].title;
+  const body=final?(count===3?t('Все три шага пройдены! Потряси снежный шар и открой свой подарок.|Үш қадам жасалды! Қарлы шарды шайқап, сыйлығыңды аш.'):t('За каждый выполненный шаг на ёлке загорается новая гирлянда. Зажги все три, чтобы открыть подарок.|Әр қадам шыршада тағы бір шам тізбегін жағады. Сыйлықты ашу үшін үшеуін де жақ.')):steps[step].detail;
   $('#stars').innerHTML=[0,1,2].map(i=>`<i class="${plan.done[i]?'lit':''}">★</i>`).join('');
   $('#stars').ariaLabel=count+'/3';
   $('#trek').innerHTML=`<div class="introText"><div class="chapter">${demo?t('Пробный маршрут|Сынақ бағыты'):topic} · ${final?t('Финал|Мәре'):t('Шаг|Қадам')+' 0'+(step+1)}</div>
   <h1>${esc(title)}</h1><p>${esc(body)}</p>
-  <div class="trailActions">${btn('reach',icon(final&&count===3?'gift':step<3&&!plan.done[step]?'check':'right')+t(final?(count===3?'Открыть подарок|Сыйлықты аш':'К заданию|Тапсырмаға'):plan.done[step]?'Дальше|Әрі қарай':step===0&&r?.topic==='photo'?'Сделать кадр|Кадр жасау':'Шаг выполнен|Қадам жасалды'),'primary')}
+  <div class="trailActions">${btn('reach',icon(final&&count===3?'gift':step<3&&!plan.done[step]?'check':'right')+t(final?(count===3?'Открыть подарок|Сыйлықты аш':'К заданию|Тапсырмаға'):plan.done[step]?'Дальше|Әрі қарай':step===0&&hasCameraStep(plan)?'Сделать кадр|Кадр жасау':'Шаг выполнен|Қадам жасалды'),'primary')}
   ${demo?navBtn('home',t('Своя мечта|Өз арманым'),'own'):btn('coach',icon('chat',18)+names[buddy],'own')}</div>
   <small>${demo?t('Пример без сохранения. Создай свою мечту на главной.|Сақталмайтын мысал. Басты бетте өз арманыңды жаз.'):t('Листай колёсиком, свайпом или стрелками|Дөңгелекпен, сырғытумен немесе көрсеткімен ауыс')}</small></div>
   ${final?`<button class="shake" aria-label="${t('Встряхнуть шар|Шарды шайқау')}"></button>`:''}`;
@@ -823,7 +822,7 @@ function trail(r){
     modal.addEventListener('close',()=>opening=false,{once:true});celebrate($('.medal'),true);
     $('[data-act=download]').onclick=()=>scene.card(plan);return
    }
-   if(step===0&&r?.topic==='photo'&&!r.done[0]){
+   if(step===0&&hasCameraStep(plan)&&!plan.done[0]){
     studio(()=>{if(root.isConnected){dirty=true;travel(1);celebrate($('#stars'))}});return
    }
    if(!plan.done[step]){plan.done[step]=true;if(!demo)save();celebrate($('#stars'));dirty=true}
@@ -1023,9 +1022,20 @@ function initDates(r){
  if(!r.dates)r.dates=[0,1,2].map(i=>offset(key(new Date(parseInt(r.id,36))),i*(r.limits.includes('time')?2:1)));
  return r.dates
 }
+function hasCameraStep(r){
+ return r.topic==='photo'&&!r.aiSteps;
+}
+function planSteps(r){
+ if(r.aiSteps)return r.aiSteps;
+ const c=catalog[r.topic].map(t);
+ const first=hasCameraStep(r)
+  ? {title:t('Поймай кадр без камеры|Камерасыз кадр жаса'),
+     detail:t('Сними звезду на ёлке по правилу третей. Для этого в приложении есть виртуальная камера.|Шыршадағы жұлдызды үштен бір ережесімен түсір. Қолданбада виртуалды камера бар.')}
+  : {title:c[1],detail:c[r.limits.includes('tools')?3:2]};
+ return [first,{title:c[4],detail:c[5]},{title:c[6],detail:c[7]}];
+}
 function stepTitles(r){
- const c=catalog[r.topic];
- return [r.topic==='photo'?'Поймай кадр без камеры|Камерасыз кадр жаса':c[1],c[4],c[6]].map(t)
+ return planSteps(r).map(step=>step.title);
 }
 function animateProgress(oldValue,percent){
  const meter=$('.measure strong');
@@ -1097,7 +1107,7 @@ function plannerAction(a){
  }
  if(a.startsWith('daily')){
   const [id,i]=a.slice(5).split('_'),r=routes.find(q=>q.id===id);
-  if(r.topic==='photo'&&i==='0'&&!r.frame){go('r/'+id);return}
+  if(hasCameraStep(r)&&i==='0'&&!r.frame){go('r/'+id);return}
   r.done[i]=!r.done[i];save();dashboard();if(r.done[i])celebrate($('[data-act="'+a+'"]'))
  }
  if(a.startsWith('mark')){
@@ -1183,19 +1193,61 @@ function home(){
  <h1>${t('О чём ты <em>мечтаешь?</em>|Сен не туралы <em>армандайсың?</em>')}</h1>
  <p class="lede">${t('Расскажи о мечте и о том, что мешает. ИИ составит твой план.|Арманың мен кедергілер туралы айт. ЖИ жоспар құрады.')}</p>
  <form class="dreambox" id="dreamForm"><textarea id="dream" aria-label="${t('Моя мечта|Менің арманым')}" placeholder="${t('Хочу стать фотографом, но у меня нет камеры…|Фотограф болғым келеді, бірақ камерам жоқ…')}" maxlength="500">${esc(draft)}</textarea>
- <div class="spread"><span id="counter">${draft.length} / 500</span><button class="primary">${icon('spark',20)} ${t('Создать план|Жоспар құру')}</button></div></form>
+ <div class="spread"><span id="counter">${draft.length} / 500</span><button type="submit" class="primary">${icon('spark',20)} ${t('Создать план|Жоспар құру')}</button></div>
+ <p id="planStatus" class="fieldNote" role="status" hidden></p>
+ <div id="planFallback" hidden><button type="button" class="btn">${t('Выбрать готовый шаблон|Дайын үлгіні қолдану')}</button></div></form>
  <div class="chips"><span class="sample-label">${t('Попробуй|Мысалы')}</span>${examples.map(([ic,l],i)=>btn('ex'+i,icon(ic,16)+t(l),'chip')).join('')}</div></div>
  <div class="companion"><button data-act="coach" class="animal" aria-label="${t(coachTitle)}">${toy()}</button><div class="talk">${btn('coach',icon('chat',17)+names[buddy],'talkName')}<button class="switch" data-act="mascot" aria-label="${t('Выбрать маскота|Кейіпкер таңдау')}">${icon('swap',16)}</button></div></div></section>
  <div id="board"></div><footer>${btn('about',t(aboutTitle),'link')+btn('snow',icon('moon',16)+t(snow?'Выключить снег|Қарды өшіру':'Включить снег|Қарды қосу'),'link')}</footer>`;
  dashboard();
 
- const el=$('#dream');el.oninput=()=>{draft=el.value;$('#counter').textContent=draft.length+' / 500';el.setCustomValidity('')};
- el.onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter')$('#dreamForm').requestSubmit()};
- $('#dreamForm').onsubmit=e=>{
- e.preventDefault();
- if(!/\p{L}{2}/u.test(draft)){el.setCustomValidity(t('Расскажи о мечте в нескольких словах|Арманыңды бірнеше сөзбен сипатта'));el.reportValidity();return}
- makeDream(draft)
- }
+ bindDreamForm();
+}
+function bindDreamForm(){
+ const form=$('#dreamForm'),input=$('#dream'),status=$('#planStatus');
+ const submit=form.querySelector('[type=submit]'),fallback=$('#planFallback');
+ const showStatus=text=>{
+  status.textContent=text;
+  status.hidden=!text;
+ };
+ input.oninput=()=>{
+  draft=input.value;
+  $('#counter').textContent=draft.length+' / 500';
+  input.setCustomValidity('');
+  if(!submit.disabled){showStatus('');fallback.hidden=true}
+ };
+ input.onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter')form.requestSubmit()};
+ fallback.querySelector('button').onclick=()=>makeDream(input.value);
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(submit.disabled)return;
+  const dream=input.value.trim();
+  if(!/\p{L}{2}/u.test(dream)){
+   input.setCustomValidity(t('Расскажи о мечте в нескольких словах|Арманыңды бірнеше сөзбен сипатта'));
+   input.reportValidity();
+   return;
+  }
+  if(!geminiReady()){makeDream(dream);return}
+  fallback.hidden=true;
+  submit.disabled=true;
+  form.setAttribute('aria-busy','true');
+  showStatus(t('ИИ составляет три шага…|ЖИ үш қадам дайындап жатыр…'));
+  try{
+   const steps=await generateDreamSteps(dream);
+   if(form.isConnected&&input.value.trim()===dream)makeDream(dream,steps);
+  }catch{
+   if(form.isConnected&&input.value.trim()===dream){
+    showStatus(t('ИИ не смог составить план. Попробуй ещё раз или выбери готовый шаблон.|ЖИ жоспар құра алмады. Қайта көр немесе дайын үлгіні қолдан.'));
+    fallback.hidden=false;
+   }
+  }finally{
+   if(form.isConnected){
+    submit.disabled=false;
+    form.removeAttribute('aria-busy');
+    if(fallback.hidden)showStatus('');
+   }
+  }
+ };
 }
 const back=()=>navBtn('home',icon('back')+t('К началу|Басты бетке'),'back');
 const pageHtml=s=>'<div class="page"><div class="wrap">'+s+'</div></div>';
@@ -1204,20 +1256,21 @@ function saved(){
 }
 function route(r){
  const c=catalog[r.topic].map(t), n=r.done.filter(Boolean).length;
- const question=r.topic==='photo'&&r.frame?t('Как улучшить композицию моего кадра?|Кадрымның композициясын қалай жақсартамын?'):c[8],first=r.limits.includes('tools')?c[3]:c[2];
- const isPhoto=r.topic==='photo';
- const steps=[[isPhoto?t('Поймай кадр без камеры|Камерасыз кадр жаса'):c[1],isPhoto?t('Сними звезду на ёлке по правилу третей. Для этого в приложении есть виртуальная камера.|Шыршадағы жұлдызды үштен бір ережесімен түсір. Қолданбада виртуалды камера бар.'):first],[c[4],c[5]],[c[6],c[7]]];
+ const question=r.topic==='photo'&&r.frame?t('Как улучшить композицию моего кадра?|Кадрымның композициясын қалай жақсартамын?'):c[8];
+ const isPhoto=hasCameraStep(r);
+ const steps=planSteps(r);
  main.innerHTML=pageHtml(`${navBtn('saved',icon('back')+t(savedTitle),'back')}<div class="spread heading"><h1>${n===3?t('Три шага пройдены!|Үш қадам жасалды!'):t('План к мечте|Арманға бағыт')}</h1>${trailButton(r)}</div><p class="quote">«${esc(r.text)}»</p>
  <div class="grid"><section class="card"><div class="spread"><h2>${t('Твои шаги|Қадамдарың')}</h2><b class="green">${n} / 3</b></div><div class="progress"><div style="width:${100*n/3}%"></div></div>
- ${steps.map(([title,desc],i)=>`<div class="step ${r.done[i]?'done':i===r.done.indexOf(false)?'next':''}"><div class="number">${r.done[i]?icon('check'):i+1}</div><div><span class="when">${labelDate(initDates(r)[i])}</span><h3>${title}</h3><p>${desc}</p>
+ ${steps.map(({title,detail},i)=>`<div class="step ${r.done[i]?'done':i===r.done.indexOf(false)?'next':''}"><div class="number">${r.done[i]?icon('check'):i+1}</div><div><span class="when">${labelDate(initDates(r)[i])}</span><h3>${esc(title)}</h3><p>${esc(detail)}</p>
  ${i===0&&isPhoto?(r.frame?photo(r.frame):'')+btn('studio',icon('camera',18)+t(r.frame?'Переснять|Қайта түсіру':'Открыть видоискатель|Көріністапқышты ашу'),r.frame?'btn':'primary'):''}
- ${(i===0&&!isPhoto||i===1&&isPhoto)&&c[11]?'<a href="'+c[11]+'" target="_blank" rel="noopener noreferrer">'+c[10]+' ↗</a>':''}
+ ${!r.aiSteps&&(i===0&&!isPhoto||i===1&&isPhoto)&&c[11]?'<a href="'+c[11]+'" target="_blank" rel="noopener noreferrer">'+c[10]+' ↗</a>':''}
  ${isPhoto&&i===0&&!r.frame?'':btn('step'+i,r.done[i]?icon('check',17)+t('Готово · отменить|Дайын · қайтару'):t('Шаг выполнен|Қадам орындалды'),!r.done[i]&&i===r.done.indexOf(false)?'primary':'btn')}</div></div>`).join('')}
  ${n===3?'<p class="green">'+t('Сохрани результат и выбери следующую цель.|Нәтижені сақтап, келесі мақсатты таңда.')+'</p>'+navBtn('home',t('Новая мечта|Жаңа арман'),'primary'):''}</section>
  <aside class="stack"><section class="card"><div class="spread"><span class="eyebrow" style="margin:0">${icon('spark')} ${t('Разбор ИИ|ЖИ талдауы')}</span>${btn('edit',icon('edit',16)+t('Изменить|Өзгерту'),'link')}</div>
  <div class="analysis"><span class="pill">${c[0]}</span>${r.limits.map(b=>'<span class="pill">'+t(barriers[b][0])+'</span>').join('')}</div>
- ${r.topic==='other'?'<p>'+t('Не удалось точно определить направление. Выбери подходящее через «Изменить» или начни с общих шагов.|Бағыт анықталмады. «Өзгерту» арқылы тақырыпты таңда немесе жалпы қадамдардан баста.')+'</p>':''}
- ${r.limits.map(b=>'<p>'+t(isPhoto&&b==='tools'?'В первое задание встроена виртуальная камера.|Алғашқы тапсырмада виртуалды камера бар.':barriers[b][1])+'</p>').join('')}
+ ${!r.aiSteps&&r.topic==='other'?'<p>'+t('Не удалось точно определить направление. Выбери подходящее через «Изменить» или начни с общих шагов.|Бағыт анықталмады. «Өзгерту» арқылы тақырыпты таңда немесе жалпы қадамдардан баста.')+'</p>':''}
+ ${r.aiSteps?'':r.limits.map(b=>'<p>'+t(isPhoto&&b==='tools'?'В первое задание встроена виртуальная камера.|Алғашқы тапсырмада виртуалды камера бар.':barriers[b][1])+'</p>').join('')}
+ ${r.aiSteps?`<p class="green">${t('Три шага составлены ИИ по твоей мечте.|Үш қадамды ЖИ арманыңа сай құрастырды.')}</p>`:''}
  ${r.aiAdvice?`<div class="geminiCard"><b>${icon('spark',14)} Google Gemini</b>${esc(r.aiAdvice)}</div>`:''}
  ${btn('geminiPlan', icon('spark',15)+' '+t(r.aiAdvice?'Обновить советы Gemini|Gemini кеңестерін жаңарту':geminiReady()?'Персонализировать через Gemini|Gemini арқылы нақтылау':'Подключить Google Gemini|Google Gemini қосу'), 'btn full')}</section>
  <button class="card askcard" data-act="coach">${toy()}<span>${names[buddy]} · ${t(coachTitle)}<small>${t('Обсудить план|Жоспарды талқылау')}</small></span>${icon('chat',22)}</button>
@@ -1234,13 +1287,13 @@ function paintMessages(){
 }
 function edit(){
  let opts=[...selected.limits];
- popup('Уточни маршрут|Бағытты нақтыла',`<label for="topic">${t('Направление|Бағыт')}</label><select id="topic">${Object.entries(catalog).map(([id,c])=>'<option value="'+id+'" '+(id===selected.topic?'selected':'')+'>'+t(c[0])+'</option>').join('')}</select><label>${t('Что мешает?|Не кедергі?')}</label><div class="chips" id="opts"></div><p>${t('При изменении направления прогресс начнётся заново. Ранее созданный вопрос останется доступен до истечения срока ссылки.|Бағытты өзгертсең, қадамдар қайта басталады. Бұрынғы сұрақ сілтеме мерзімі біткенше қолжетімді.')}</p><button class="primary full" id="apply">${t('Обновить маршрут|Бағытты жаңарту')}</button>`);
+ popup('Уточни маршрут|Бағытты нақтыла',`<label for="topic">${t('Направление|Бағыт')}</label><select id="topic">${Object.entries(catalog).map(([id,c])=>'<option value="'+id+'" '+(id===selected.topic?'selected':'')+'>'+t(c[0])+'</option>').join('')}</select><label>${t('Что мешает?|Не кедергі?')}</label><div class="chips" id="opts"></div><p>${t(selected.aiSteps?'Направление и препятствия можно уточнить. Шаги и прогресс сохранятся.|Бағыт пен кедергілерді нақтылауға болады. Қадамдар мен нәтиже сақталады.':'При изменении направления прогресс начнётся заново. Ранее созданный вопрос останется доступен до истечения срока ссылки.|Бағытты өзгертсең, қадамдар қайта басталады. Бұрынғы сұрақ сілтеме мерзімі біткенше қолжетімді.')}</p><button class="primary full" id="apply">${t('Обновить маршрут|Бағытты жаңарту')}</button>`);
  const refresh=()=>{$('#opts').innerHTML=Object.entries(barriers).map(([b,a])=>'<button class="chip '+(opts.includes(b)?'chosen':'')+'" aria-pressed="'+opts.includes(b)+'" data-option="'+b+'">'+t(a[0])+'</button>').join('')};
  refresh();$('#opts').onclick=e=>{const b=e.target.dataset.option;if(!b)return;opts=opts.includes(b)?opts.filter(a=>a!==b):b==='start'?['start']:opts.filter(a=>a!=='start').concat(b);refresh()};
  $('#apply').onclick=()=>{
  const topic=$('#topic').value;
- if(topic!==selected.topic){selected.done=[false,false,false];selected.dates=null;selected.frame=null;selected.code=null;selected.received=0;selected.messages=[];selected.topic=topic}
- selected.limits=opts.length?opts:['start'];save();modal.close();render()
+ if(topic!==selected.topic&&!selected.aiSteps){selected.done=[false,false,false];selected.dates=null;selected.frame=null;selected.code=null;selected.received=0;selected.messages=[]}
+ selected.topic=topic;selected.limits=opts.length?opts:['start'];save();modal.close();render()
  }
 }
 async function api(code='',body){
@@ -2415,6 +2468,7 @@ function coach(r){
    const next=offset(key(),1),shift=initDates(o).map((d,j)=>j<i||o.done[j]?d:offset(next,(j-i)*(o.limits.includes('time')?2:1)));
    say(t('Новые даты для оставшихся шагов|Қалған қадамдардың жаңа күндері')+'\n'+shift.map((d,j)=>o.done[j]?'':labelDate(d)+' · '+titles[j]).filter(Boolean).join('\n'),false,t('Подтвердить|Растау'),()=>{o.dates=shift;save();day=next;modal.close();go('home')});return
   }
+  if(o.aiSteps&&['focus','support','free','short'].includes(intent)){show(titles[i]+' · '+labelDate(initDates(o)[i])+'. '+o.aiSteps[i].detail);return}
   if(intent==='short'){
    const minutes=Math.max(1,Math.min(15,Number(q.match(/(\d+)\s*(?:мин|min)/i)?.[1]||5))),small=i===0?t(tiny[o.topic]):c[i===1?5:7].split('. ')[0]+'.';
    say(minutes+' '+t('минут на пробу. |минут байқап көр. ')+small,false,t('В задачи на сегодня|Бүгінгі тапсырмаларға қосу'),()=>{day=key();tasks.push({name:minutes+' мин · '+small,date:day,id:Date.now(),done:false});store('tasks',tasks);modal.close();go('home')});return
@@ -2433,8 +2487,39 @@ function coach(r){
   fallbackLocal(q);
  }
 }
-function makeDream(text){
+async function generateDreamSteps(dream){
+ const system=[
+  'You are Ақбарс, the ARMAN AI planner.',
+  'Use the user message as a dream and its constraints.',
+  'Create exactly three achievable, safe actions that build on each other.',
+  'The first action should be possible today with resources the user already has.',
+  'Avoid personal data, external links and invented app features.',
+  'Return only a JSON array with three objects. Each object has string fields "title" and "detail".',
+  'Write both fields in natural Kazakh. Keep each title under 85 characters and each detail under 300.',
+  'Output exactly one short sentence per detail. If a dream is unsafe, suggest safe alternative steps.'
+ ].join('\n');
+ const reply=await callGemini({
+  system,
+  contents:[{role:'user',parts:[{text:dream}]}],
+  maxTokens:750,
+  temperature:0.35
+ });
+ const start=reply.indexOf('['),end=reply.lastIndexOf(']');
+ if(start<0||end<=start)throw new Error('Expected a plan array');
+ const plan=JSON.parse(reply.slice(start,end+1));
+ if(!Array.isArray(plan)||plan.length!==3)throw new Error('Expected three steps');
+ const steps=plan.map(step=>{
+  const title=typeof step?.title==='string'?step.title.trim():'';
+  const detail=typeof step?.detail==='string'?step.detail.trim():'';
+  if(!title||title.length>85||!detail||detail.length>300)throw new Error('Invalid step');
+  return {title,detail};
+ });
+ if(new Set(steps.map(step=>step.title.toLowerCase())).size!==3)throw new Error('Repeated steps');
+ return steps;
+}
+function makeDream(text,aiSteps){
  const guess=analyze(text),r={id:Date.now().toString(36),text:text.trim(),topic:guess.topic,limits:guess.barriers.length?guess.barriers:['start'],done:[false,false,false],messages:[]};
+ if(aiSteps)r.aiSteps=aiSteps;
  initDates(r);routes.unshift(r);save();draft='';day=key();go('r/'+r.id)
 }
 render();
