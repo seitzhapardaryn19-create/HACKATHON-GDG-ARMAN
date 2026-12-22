@@ -1,11 +1,8 @@
 /**
- * ARMAN AI — бесплатный прокси для Google Gemini API (Cloudflare Worker).
- * Ключ GEMINI_API_KEY хранится ТОЛЬКО в Secrets Cloudflare и НЕ попадает в GitHub.
+ * ARMAN AI — бесплатный прокси для Google AI (Cloudflare Worker).
  *
- * Переменные окружения в Cloudflare Worker:
- *   GEMINI_API_KEY  (Secret)  — ключ из https://aistudio.google.com/apikey
- *   GEMINI_MODEL    (Text, необязательно) — по умолчанию gemini-2.5-flash
- *   ALLOWED_ORIGINS (Text, необязательно) — список доменов через запятую
+ * Работает СРАЗУ без ключей через Cloudflare Workers AI (@cf/google/gemma-4-26b-a4b-it — Google DeepMind).
+ * Если позже добавить секрет GEMINI_API_KEY, автоматически переключится на Google Gemini REST API (gemini-2.5-flash).
  */
 
 const DEFAULT_ORIGINS = [
@@ -13,6 +10,8 @@ const DEFAULT_ORIGINS = [
   "http://localhost",
   "http://127.0.0.1",
 ];
+
+const FALLBACK_GOOGLE_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
 function corsHeaders(origin, env) {
   const allowed = (env.ALLOWED_ORIGINS || "")
@@ -39,6 +38,30 @@ function json(data, status, headers) {
   });
 }
 
+function extractText(aiRes) {
+  if (!aiRes) return "";
+  if (typeof aiRes === "string") return aiRes.trim();
+  if (typeof aiRes.response === "string") return aiRes.response.trim();
+  const choice = aiRes.choices?.[0]?.message?.content;
+  if (typeof choice === "string") return choice.trim();
+  if (Array.isArray(choice)) {
+    return choice.map((p) => (typeof p === "string" ? p : p?.text || "")).join("").trim();
+  }
+  return "";
+}
+
+function toMessages(payload) {
+  const msgs = [];
+  const sys = (payload.systemInstruction?.parts || []).map((p) => p?.text || "").join("\n").trim();
+  if (sys) msgs.push({ role: "system", content: sys });
+  for (const item of payload.contents.slice(-12)) {
+    const role = item?.role === "model" ? "assistant" : "user";
+    const text = (item?.parts || []).map((p) => p?.text || "").join("").trim();
+    if (text) msgs.push({ role, content: text });
+  }
+  return msgs;
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
@@ -48,15 +71,19 @@ export default {
       return new Response(null, { status: 204, headers: cors });
     }
 
-    const model = (env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+    const geminiModel = (env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+    const workersModel = (env.WORKERS_AI_MODEL || FALLBACK_GOOGLE_MODEL).trim();
+    const hasGeminiKey = Boolean(env.GEMINI_API_KEY);
+    const hasWorkersAI = Boolean(env.AI);
 
     if (request.method === "GET") {
       return json(
         {
           ok: true,
-          service: "ARMAN AI Gemini Proxy",
-          model,
-          configured: Boolean(env.GEMINI_API_KEY),
+          service: "ARMAN AI Google Proxy",
+          provider: hasGeminiKey ? "gemini-api" : hasWorkersAI ? "workers-ai-google" : "none",
+          model: hasGeminiKey ? geminiModel : workersModel,
+          configured: hasGeminiKey || hasWorkersAI,
         },
         200,
         cors
@@ -65,14 +92,6 @@ export default {
 
     if (request.method !== "POST") {
       return json({ error: { message: "Method not allowed" } }, 405, cors);
-    }
-
-    if (!env.GEMINI_API_KEY) {
-      return json(
-        { error: { message: "GEMINI_API_KEY secret is not configured" } },
-        500,
-        cors
-      );
     }
 
     const raw = await request.text();
@@ -92,38 +111,66 @@ export default {
     }
 
     const genCfg = payload.generationConfig || {};
-    const safeBody = {
-      contents: payload.contents.slice(-12),
-      generationConfig: {
-        maxOutputTokens: Math.min(Math.max(Number(genCfg.maxOutputTokens) || 500, 16), 800),
-        temperature: Math.min(Math.max(Number(genCfg.temperature) ?? 0.65, 0), 1.2),
-      },
-    };
-    if (payload.systemInstruction?.parts?.length) {
-      safeBody.systemInstruction = payload.systemInstruction;
+    const maxTokens = Math.min(Math.max(Number(genCfg.maxOutputTokens) || 500, 16), 800);
+    const temperature = Math.min(Math.max(Number(genCfg.temperature) ?? 0.65, 0), 1.2);
+
+    // 1. Prefer Google Gemini API if GEMINI_API_KEY secret is configured
+    if (hasGeminiKey) {
+      const safeBody = {
+        contents: payload.contents.slice(-12),
+        generationConfig: { maxOutputTokens: maxTokens, temperature },
+      };
+      if (payload.systemInstruction?.parts?.length) {
+        safeBody.systemInstruction = payload.systemInstruction;
+      }
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`;
+      const upstream = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": env.GEMINI_API_KEY,
+        },
+        body: JSON.stringify(safeBody),
+      });
+      if (!upstream.ok) {
+        console.log(JSON.stringify({ event: "gemini_error", status: upstream.status, model: geminiModel }));
+      }
+      const text = await upstream.text();
+      return new Response(text, {
+        status: upstream.status,
+        headers: { ...cors, "Content-Type": "application/json; charset=utf-8" },
+      });
     }
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const upstream = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": env.GEMINI_API_KEY,
-      },
-      body: JSON.stringify(safeBody),
-    });
-
-    if (!upstream.ok) {
-      console.log(JSON.stringify({ event: "gemini_error", status: upstream.status, model }));
+    // 2. Zero-setup Google AI via Cloudflare Workers AI (Gemma 4 by Google DeepMind)
+    if (hasWorkersAI) {
+      try {
+        const messages = toMessages(payload);
+        const aiRes = await env.AI.run(workersModel, {
+          messages,
+          max_tokens: maxTokens,
+          temperature,
+          chat_template_kwargs: { enable_thinking: false },
+        });
+        const reply = extractText(aiRes);
+        if (!reply) {
+          console.log(JSON.stringify({ event: "workers_ai_empty", keys: Object.keys(aiRes || {}), model: workersModel }));
+          return json({ error: { message: "Empty AI response" } }, 502, cors);
+        }
+        return json(
+          {
+            candidates: [{ content: { role: "model", parts: [{ text: reply }] } }],
+            provider: "google-gemma-4",
+          },
+          200,
+          cors
+        );
+      } catch (err) {
+        console.log(JSON.stringify({ event: "workers_ai_error", model: workersModel, error: String(err?.message || err) }));
+        return json({ error: { message: "AI error: " + String(err?.message || err) } }, 502, cors);
+      }
     }
 
-    const text = await upstream.text();
-    return new Response(text, {
-      status: upstream.status,
-      headers: {
-        ...cors,
-        "Content-Type": "application/json; charset=utf-8",
-      },
-    });
+    return json({ error: { message: "No AI provider configured" } }, 500, cors);
   },
 };
