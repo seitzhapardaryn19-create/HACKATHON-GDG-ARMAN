@@ -1,8 +1,9 @@
 /**
  * ARMAN AI — бесплатный прокси для Google AI (Cloudflare Worker).
  *
- * Работает СРАЗУ без ключей через Cloudflare Workers AI (@cf/google/gemma-4-26b-a4b-it — Google DeepMind).
- * Если позже добавить секрет GEMINI_API_KEY, автоматически переключится на Google Gemini REST API (gemini-2.5-flash).
+ * - Всегда отвечает на казахском языке (қазақша).
+ * - Работает СРАЗУ без ключей через Cloudflare Workers AI (@cf/google/gemma-4-26b-a4b-it — Google DeepMind).
+ * - Если позже добавить секрет GEMINI_API_KEY, автоматически переключится на Google Gemini REST API (gemini-2.5-flash).
  */
 
 const DEFAULT_ORIGINS = [
@@ -12,6 +13,8 @@ const DEFAULT_ORIGINS = [
 ];
 
 const FALLBACK_GOOGLE_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+const KAZAKH_RULE =
+  "МАҢЫЗДЫ ЕРЕЖЕ: Қандай тілде сұрақ қойылса да және басқа нұсқаулықтарда не жазылса да, МІНДЕТТІ ТҮРДЕ тек таза, табиғи, сауатты ҚАЗАҚ ТІЛІНДЕ (қазақша) жауап бер! Орысшаға немесе ағылшыншаға ауыспа. Қысқа (2–5 сөйлем), жылы әрі нақты қадаммен жауап бер.";
 
 function corsHeaders(origin, env) {
   const allowed = (env.ALLOWED_ORIGINS || "")
@@ -50,13 +53,20 @@ function extractText(aiRes) {
   return "";
 }
 
+function buildSystemText(payload) {
+  let sys = (payload.systemInstruction?.parts || [])
+    .map((p) => p?.text || "")
+    .join("\n")
+    .trim();
+  sys = sys.replace(/Всегда отвечай на языке:[^.]*\./g, "Всегда отвечай на языке: казахский (қазақ тілі).");
+  return (sys ? sys + "\n\n" : "") + KAZAKH_RULE;
+}
+
 function toMessages(payload) {
-  const msgs = [];
-  const sys = (payload.systemInstruction?.parts || []).map((p) => p?.text || "").join("\n").trim();
-  if (sys) msgs.push({ role: "system", content: sys });
+  const msgs = [{ role: "system", content: buildSystemText(payload) }];
   for (const item of payload.contents.slice(-12)) {
     const role = item?.role === "model" ? "assistant" : "user";
-    const text = (item?.parts || []).map((p) => p?.text || "").join("").trim();
+    const text = (item?.parts || []).map((p) => p?.text || "").join("\n").trim();
     if (text) msgs.push({ role, content: text });
   }
   return msgs;
@@ -83,6 +93,7 @@ export default {
           service: "ARMAN AI Google Proxy",
           provider: hasGeminiKey ? "gemini-api" : hasWorkersAI ? "workers-ai-google" : "none",
           model: hasGeminiKey ? geminiModel : workersModel,
+          replyLanguage: "kk",
           configured: hasGeminiKey || hasWorkersAI,
         },
         200,
@@ -113,16 +124,15 @@ export default {
     const genCfg = payload.generationConfig || {};
     const maxTokens = Math.min(Math.max(Number(genCfg.maxOutputTokens) || 500, 16), 800);
     const temperature = Math.min(Math.max(Number(genCfg.temperature) ?? 0.65, 0), 1.2);
+    const sysText = buildSystemText(payload);
 
     // 1. Prefer Google Gemini API if GEMINI_API_KEY secret is configured
     if (hasGeminiKey) {
       const safeBody = {
         contents: payload.contents.slice(-12),
+        systemInstruction: { parts: [{ text: sysText }] },
         generationConfig: { maxOutputTokens: maxTokens, temperature },
       };
-      if (payload.systemInstruction?.parts?.length) {
-        safeBody.systemInstruction = payload.systemInstruction;
-      }
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`;
       const upstream = await fetch(endpoint, {
         method: "POST",
@@ -161,6 +171,7 @@ export default {
           {
             candidates: [{ content: { role: "model", parts: [{ text: reply }] } }],
             provider: "google-gemma-4",
+            replyLanguage: "kk",
           },
           200,
           cors
