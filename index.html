@@ -538,6 +538,18 @@ html.quiet *,html.quiet *::before,html.quiet *::after{animation:none!important;t
 .fireStar:hover{background:radial-gradient(closest-side,#ffeda455,transparent)}
 .fireStar:active{transform:scale(.85)}
 .quiet .fireStar{pointer-events:none}
+
+.aiBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
+.aiPill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:6px 11px;border-radius:999px;border:1px solid #dec9ff4f;background:#bd87ff1a;color:#efe5ff;cursor:pointer}
+.aiPill.on{background:#12b98126;border-color:#5ef2bc80;color:#b8ffe4}
+.aiPill:hover{filter:brightness(1.15)}
+.aiStatus{font-size:11px;opacity:.82}
+.geminiCard{border:1px solid #5ef2bc4d;background:linear-gradient(135deg,#192b3688,#24174088);border-radius:16px;padding:12px 14px;margin-top:10px;font-size:13.5px;white-space:pre-line;line-height:1.45}
+.geminiCard b{display:flex;align-items:center;gap:6px;color:#9ef5d2;margin-bottom:4px;font-size:12px}
+.keyRow{display:flex;gap:8px;align-items:center}
+.keyRow input{flex:1;min-width:0}
+.fieldNote{font-size:12px;opacity:.8;margin:4px 0 10px;line-height:1.4}
+.okMsg{color:#7af0be;font-size:13px;font-weight:700;margin:8px 0}
 </style><script>
 window.scenery={};
 function useImage(key,data){
@@ -1159,7 +1171,7 @@ function toast(msg){
 }
 function popup(title,html){
  modal.innerHTML='<button class="close" aria-label="'+t('Закрыть|Жабу')+'" data-act="close">'+icon('close',21)+'</button><h2 id="dialog-title">'+t(title)+'</h2>'+html;
- modal.setAttribute('aria-labelledby','dialog-title');modal.showModal()
+ modal.setAttribute('aria-labelledby','dialog-title');if(!modal.open)modal.showModal()
 }
 const examples=[
  ['camera','Фотография|Фото','Хочу стать фотографом, но у меня нет камеры и денег на курсы.|Фотограф болғым келеді, бірақ камерам жоқ және ақшам жоқ.'],
@@ -1205,7 +1217,9 @@ function route(r){
  <aside class="stack"><section class="card"><div class="spread"><span class="eyebrow" style="margin:0">${icon('spark')} ${t('Разбор ИИ|ЖИ талдауы')}</span>${btn('edit',icon('edit',16)+t('Изменить|Өзгерту'),'link')}</div>
  <div class="analysis"><span class="pill">${c[0]}</span>${r.limits.map(b=>'<span class="pill">'+t(barriers[b][0])+'</span>').join('')}</div>
  ${r.topic==='other'?'<p>'+t('Не удалось точно определить направление. Выбери подходящее через «Изменить» или начни с общих шагов.|Бағыт анықталмады. «Өзгерту» арқылы тақырыпты таңда немесе жалпы қадамдардан баста.')+'</p>':''}
- ${r.limits.map(b=>'<p>'+t(isPhoto&&b==='tools'?'В первое задание встроена виртуальная камера.|Алғашқы тапсырмада виртуалды камера бар.':barriers[b][1])+'</p>').join('')}</section>
+ ${r.limits.map(b=>'<p>'+t(isPhoto&&b==='tools'?'В первое задание встроена виртуальная камера.|Алғашқы тапсырмада виртуалды камера бар.':barriers[b][1])+'</p>').join('')}
+ ${r.aiAdvice?`<div class="geminiCard"><b>${icon('spark',14)} Google Gemini</b>${esc(r.aiAdvice)}</div>`:''}
+ ${btn('geminiPlan', icon('spark',15)+' '+t(r.aiAdvice?'Обновить советы Gemini|Gemini кеңестерін жаңарту':geminiReady()?'Персонализировать через Gemini|Gemini арқылы нақтылау':'Подключить Google Gemini|Google Gemini қосу'), 'btn full')}</section>
  <button class="card askcard" data-act="coach">${toy()}<span>${names[buddy]} · ${t(coachTitle)}<small>${t('Обсудить план|Жоспарды талқылау')}</small></span>${icon('chat',22)}</button>
  <section class="card asar" id="gifts"><div class="eyebrow">${icon('gift')} ARMAN AI</div><h2>${t('Попроси совет|Кеңес сұра')}</h2><p>${question}</p>
  ${btn('share',icon(offline?'heart':'qr')+t(offline?'Передать другу|Досқа беру':'Поделиться вопросом|Сұрақпен бөлісу'),'secondary full')}
@@ -1335,7 +1349,9 @@ document.addEventListener('click',async e=>{
  if(act==='close')modal.close();
  if(act==='lang'){$('#languages').hidden=!$('#languages').hidden;b.setAttribute('aria-expanded',!$('#languages').hidden)}
  if(act==='ru'||act==='kk'){lang=act;store('lang',lang);render()}
- if(act==='menu')popup('ARMAN AI',trailButton(selected||routes[0],'full')+btn('coach',icon('spark')+t(coachTitle),'btn full')+navBtn('home',t(homeTitle),'btn full')+navBtn('help',t(helpTitle),'btn full')+navBtn('saved',t(savedTitle),'btn full')+btn('mascot',t('Мой помощник|Менің көмекшім'),'btn full')+btn('about',t(aboutTitle),'btn full'));
+ if(act==='menu')popup('ARMAN AI',trailButton(selected||routes[0],'full')+btn('coach',icon('spark')+t(coachTitle),'btn full')+btn('gemini',icon('spark')+'Google Gemini API','btn full')+navBtn('home',t(homeTitle),'btn full')+navBtn('help',t(helpTitle),'btn full')+navBtn('saved',t(savedTitle),'btn full')+btn('mascot',t('Мой помощник|Менің көмекшім'),'btn full')+btn('about',t(aboutTitle),'btn full'));
+ if(act==='gemini')geminiSettings();
+ if(act==='geminiPlan'&&selected)personalizeRoute(selected);
  if(act==='about')about();
  if(act.startsWith('ex')){const input=$('#dream');input.value=t(examples[act[2]][2]);input.oninput();input.focus()}
  if(act.startsWith('step')){
@@ -2137,23 +2153,167 @@ function requestType(q){
  if(/\d+\s*(?:мин|min)/i.test(q))return 'short';
  return rank[0][1]>-.35&&rank[0][1]-rank[1][1]>.15?rank[0][0]:'unknown'
 }
-let localEngine,localLoading,localBusy=false,localProgress='';
-function enableLocalCoach(){
- if(localEngine)return Promise.resolve(localEngine);
- if(!localLoading)localLoading=(async()=>{
-  if(!navigator.gpu || !await navigator.gpu.requestAdapter()) throw Error('WebGPU');
-  const lib=await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.80/lib/index.js');
-  localEngine=await lib.CreateMLCEngine('Qwen2.5-0.5B-Instruct-q4f32_1-MLC',{
-   initProgressCallback:info=>{localProgress=Math.round(info.progress*100)+'%'}
-  });
-  return localEngine;
- })().finally(()=>{localLoading=null;localProgress=''});
- return localLoading;
+
+// --- Google Gemini API integration (zero-setup via proxy URL, or user key in localStorage) ---
+// Вставь сюда URL своего Cloudflare Worker из файла worker.js, чтобы жюри по QR
+// сразу общались с Gemini без ввода ключа:
+const GEMINI_DEFAULT_PROXY = 'https://arman-gemini-proxy.seitzhapardaryn19-arman.workers.dev';
+const GEMINI_DEFAULT_MODEL = 'gemini-2.5-flash';
+function geminiCfg(){
+ const userProxy = String(read('geminiProxy', '') || '').trim();
+ const key = String(read('geminiKey', '') || '').trim();
+ return {
+  key,
+  model: String(read('geminiModel', GEMINI_DEFAULT_MODEL) || GEMINI_DEFAULT_MODEL).trim(),
+  proxy: userProxy || GEMINI_DEFAULT_PROXY,
+  usingDefaultProxy: !userProxy && Boolean(GEMINI_DEFAULT_PROXY),
+  enabled: read('geminiEnabled', true) !== false
+ };
 }
-function coachMessages(name,language,goal,history,q){
- const content='Ты '+name+', дружелюбный наставник ARMAN AI. Язык ответа: '+(language==='kk'?'казахский':'русский')+'. Ответь на вопрос кратко и по делу. Предложи конкретный пример или один посильный шаг. Не выдумывай ссылки, не проси личные данные. Ты не можешь изменять план.'+(goal?' Текущая цель и шаг: '+goal:'');
- return [{role:'system',content},...history.slice(-4).map(m=>({...m,content:m.content.slice(0,350)})),{role:'user',content:q}];
+function geminiReady(){
+ const c = geminiCfg();
+ return c.enabled && Boolean(c.proxy || c.key);
 }
+function geminiEndpoint(cfg){
+ if(cfg.proxy) return cfg.proxy;
+ return 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(cfg.model) + ':generateContent';
+}
+async function callGemini({system, contents, maxTokens=450, temperature=0.6, overrideCfg=null}){
+ const cfg = overrideCfg || geminiCfg();
+ if(!cfg.proxy && !cfg.key) throw Object.assign(new Error('NO_KEY'), {code:'NO_KEY'});
+ const headers = {'Content-Type':'application/json'};
+ if(cfg.key && !cfg.proxy) headers['x-goog-api-key'] = cfg.key;
+ // When using built-in default proxy, send the prompt with model preference omitted so Worker picks its configured model
+ const body = {
+  contents,
+  generationConfig: {maxOutputTokens: maxTokens, temperature}
+ };
+ if(system) body.systemInstruction = {parts:[{text: system}]};
+ const res = await fetch(geminiEndpoint(cfg), {
+  method:'POST',
+  headers,
+  body: JSON.stringify(body),
+  signal: AbortSignal.timeout(25000)
+ });
+ let data = null;
+ try { data = await res.json(); } catch {}
+ if(!res.ok){
+  const msg = data?.error?.message || ('HTTP ' + res.status);
+  throw Object.assign(new Error(msg), {status: res.status});
+ }
+ const text = (data?.candidates?.[0]?.content?.parts || []).map(p=>p.text||'').join('').trim();
+ if(!text) throw new Error(t('Пустой ответ от Gemini|Gemini бос жауап қайтарды'));
+ return text;
+}
+function geminiSystemPrompt(r){
+ const langLabel = lang==='kk' ? 'казахский (қазақ тілі)' : 'русский';
+ let ctx = '';
+ if(r){
+  const c = catalog[r.topic].map(t);
+  const titles = stepTitles(r);
+  const statusList = titles.map((st,i)=>(i+1)+'. '+st+' ('+(r.done[i]?'готово':'не готово')+', '+labelDate(initDates(r)[i])+')').join('; ');
+  ctx = '\nКонтекст цели пользователя:\n- Мечта: "'+r.text.slice(0,300)+'"\n- Направление: '+c[0]+'\n- Барьеры: '+r.limits.map(b=>t(barriers[b][0])).join(', ')+'\n- Шаги: '+statusList;
+ }
+ return 'Ты '+names[buddy]+' — тёплый, практичный AI-наставник в приложении ARMAN AI («Подарок мечте»). '+
+  'Всегда отвечай на языке: '+langLabel+'. '+
+  'Пиши кратко (3–6 предложений или короткий список), поддерживающе и с одним конкретным посильным шагом на сегодня. '+
+  'Не проси личные данные, не выдумывай подозрительные ссылки. Ты не меняешь даты в интерфейсе сам, но можешь предложить нажать кнопку переноса.'+ctx;
+}
+function geminiSettings(onSaved){
+ const cfg = geminiCfg();
+ const presetModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+ const isCustom = !presetModels.includes(cfg.model);
+ popup('Google Gemini API', `
+  <p class="fieldNote">${t('Подключи свой ключ Google AI Studio, чтобы AI-наставник и персональный разбор мечты работали через Google Gemini. Ключ хранится только в этом браузере (localStorage) и не отправляется в GitHub.|AI-көмекші мен арманды жеке талдау Google Gemini арқылы жұмыс істеуі үшін Google AI Studio кілтін қос. Кілт тек осы браузерде сақталады.')}</p>
+  <p class="fieldNote"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">${t('Получить бесплатный ключ в Google AI Studio|Google AI Studio-дан тегін кілт алу')} ↗</a></p>
+  <form id="geminiForm">
+   <label for="gKey">${t('API-ключ Google Gemini|Google Gemini API кілті')}</label>
+   <div class="keyRow">
+    <input type="password" id="gKey" autocomplete="off" placeholder="AIza..." value="${esc(cfg.key)}">
+    <button type="button" class="btn" id="gToggleKey" aria-label="${t('Показать или скрыть ключ|Кілтті көрсету не жасыру')}">👁</button>
+   </div>
+   <label for="gModel">${t('Модель|Модель')}</label>
+   <select id="gModel">
+    ${presetModels.map(m=>`<option value="${m}" ${cfg.model===m?'selected':''}>${m}</option>`).join('')}
+    <option value="__custom" ${isCustom?'selected':''}>${t('Другая модель…|Басқа модель…')}</option>
+   </select>
+   <div id="gCustomWrap" ${isCustom?'':'hidden'}>
+    <label for="gCustomModel">${t('ID модели|Модель ID')}</label>
+    <input type="text" id="gCustomModel" value="${esc(isCustom?cfg.model:'')}" placeholder="gemini-2.5-flash">
+   </div>
+   <details style="margin:10px 0"><summary style="cursor:pointer;font-size:13px;opacity:.85">${t('Дополнительно: URL прокси-сервера|Қосымша: прокси-сервер URL')}</summary>
+    <p class="fieldNote">${t('Необязательно. Если у тебя есть сервер/Cloudflare Worker, который сам добавляет ключ, укажи его URL — тогда посетителям по QR не нужно вводить ключ.|Міндетті емес. Егер кілтті өзі қосатын сервер/Cloudflare Worker болса, соның URL-ін жаз.')}</p>
+    <input type="url" id="gProxy" placeholder="https://your-worker.workers.dev/gemini" value="${esc(cfg.proxy)}">
+   </details>
+   <label style="display:flex;align-items:center;gap:8px;margin:10px 0;cursor:pointer">
+    <input type="checkbox" id="gEnabled" ${cfg.enabled?'checked':''} style="width:auto;margin:0">
+    <span>${t('Использовать Google Gemini в чате и разборе|Чат пен талдауда Google Gemini қолдану')}</span>
+   </label>
+   ${cfg.usingDefaultProxy?`<p class="okMsg">${t('✓ Встроенный Gemini AI уже подключён для всех посетителей.|✓ Кірістірілген Gemini AI барлық қолданушылар үшін қосылған.')}</p>`:''}
+   <div id="gMsg" role="status"></div>
+   <button class="primary full" id="gSave">${icon('spark',18)} ${t('Проверить и сохранить|Тексеріп сақтау')}</button>
+   ${(cfg.key||(!cfg.usingDefaultProxy&&cfg.proxy))?btn('gClear',t('Удалить ключ|Кілтті өшіру'),'btn full'):''}
+  </form>
+ `);
+ const keyInput = $('#gKey'), modelSel = $('#gModel'), customWrap = $('#gCustomWrap'), customInput = $('#gCustomModel'), msgBox = $('#gMsg');
+ $('#gToggleKey').onclick = () => { keyInput.type = keyInput.type === 'password' ? 'text' : 'password'; };
+ modelSel.onchange = () => { customWrap.hidden = modelSel.value !== '__custom'; };
+ const clearBtn = $('#geminiForm [data-act=gClear]');
+ if(clearBtn){
+  clearBtn.onclick = () => {
+   store('geminiKey',''); store('geminiProxy',''); store('geminiEnabled',false);
+   toast('Ключ Gemini удалён|Gemini кілті өшірілді');
+   modal.close(); if(onSaved) onSaved(); else render();
+  };
+ }
+ $('#geminiForm').onsubmit = async e => {
+  e.preventDefault();
+  const key = keyInput.value.trim();
+  const proxy = $('#gProxy').value.trim();
+  const model = (modelSel.value === '__custom' ? customInput.value.trim() : modelSel.value) || GEMINI_DEFAULT_MODEL;
+  const enabled = $('#gEnabled').checked;
+  if(!enabled || (!key && !proxy)){
+   store('geminiKey', key); store('geminiProxy', proxy); store('geminiModel', model); store('geminiEnabled', enabled && Boolean(key||proxy));
+   toast('Настройки сохранены|Баптаулар сақталды');
+   modal.close(); if(onSaved) onSaved(); else render();
+   return;
+  }
+  const saveBtn = $('#gSave'); saveBtn.disabled = true;
+  msgBox.className = 'fieldNote'; msgBox.textContent = t('Проверяем соединение с Gemini…|Gemini байланысы тексерілуде…');
+  try{
+   await callGemini({
+    contents:[{role:'user',parts:[{text:'Ответь одним словом: OK'}]}],
+    maxTokens:16, temperature:0,
+    overrideCfg:{key, model, proxy, enabled:true}
+   });
+   store('geminiKey', key); store('geminiProxy', proxy); store('geminiModel', model); store('geminiEnabled', true);
+   msgBox.className = 'okMsg'; msgBox.textContent = t('✓ Подключено к Google Gemini!|✓ Google Gemini қосылды!');
+   toast('Google Gemini подключён!|Google Gemini қосылды!');
+   setTimeout(()=>{ modal.close(); if(onSaved) onSaved(); else render(); }, 650);
+  }catch(err){
+   saveBtn.disabled = false;
+   msgBox.className = 'error';
+   msgBox.textContent = t('Ошибка подключения: |Қосылу қатесі: ') + (err?.message || 'Unknown');
+  }
+ };
+}
+async function personalizeRoute(r){
+ const el = $('[data-act=geminiPlan]');
+ if(!geminiReady()){ geminiSettings(()=>render()); return; }
+ if(el){ el.disabled = true; el.textContent = t('Gemini составляет советы…|Gemini кеңес дайындауда…'); }
+ try{
+  const prompt = (lang==='kk'
+   ? 'Менің арманым: «'+r.text+'». Кедергілерім: '+r.limits.map(b=>t(barriers[b][0])).join(', ')+'. Осы арманға арналған 3 қысқа әрі нақты алғашқы қадам жаз (әрқайсысы 1–2 сөйлем, нөмірленген тізім).'
+   : 'Моя мечта: «'+r.text+'». Что мешает: '+r.limits.map(b=>t(barriers[b][0])).join(', ')+'. Составь 3 конкретных и посильных первых шага специально под эту мечту (нумерованный список, по 1–2 предложения, без лишней воды).');
+  const advice = await callGemini({system: geminiSystemPrompt(r), contents:[{role:'user',parts:[{text:prompt}]}], maxTokens:500, temperature:0.65});
+  r.aiAdvice = advice; save();
+  if(selected===r) route(r);
+ }catch(err){
+  if(el){ el.disabled = false; el.textContent = '✦ '+t('Персонализировать через Gemini|Gemini арқылы нақтылау'); }
+  toast(t('Ошибка Gemini: |Gemini қатесі: ')+(err?.message||''));
+ }
+}
+
 function coach(r){
  let current=r;
 
@@ -2161,53 +2321,56 @@ function coach(r){
  <button id="actor" aria-label="${names[buddy]}"></button><span id="caption" role="status"></span></aside>
  <div class="dialogBody"><div class="chatTitle">${icon('spark')} ${t('Чат с помощником|Көмекшімен чат')}</div>
   ${routes.length?`<select id="context" aria-label="${t('Мечта|Арман')}">${routes.map(o=>`<option value="${o.id}" ${o===r?'selected':''}>${esc(o.text.slice(0,80))}</option>`).join('')}</select>`:''}
- <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="chip" type="button" id="localAI"></button><small style="font-size:11px" id="aiHint" role="status"></small></div><div id="chat" aria-live="polite"></div><div id="quick"></div>
+ <div class="aiBar"><button type="button" class="aiPill" id="geminiBtn"></button><span class="aiStatus" id="geminiHint" role="status"></span></div><div id="chat" aria-live="polite"></div><div id="quick"></div>
  <form class="question"><input id="ask" required autocomplete="off" maxlength="500" placeholder="${t('Напиши мечту или вопрос…|Арманыңды не сұрағыңды жаз…')}" aria-label="${t('Сообщение|Хабарлама')}"><button aria-label="${t('Отправить|Жіберу')}" class="primary">${icon('up')}</button></form></div></div>`);
  const react=setupCharacter();
  const chat=$('#chat'),ask=$('#ask');
- let pending=false,stamp=0,replyMood='normal';
- const toggle=$('#localAI'), aiHint=$('#aiHint');
- let aiMode=!!localEngine,history=[];
- function refreshAI(){
-  toggle.setAttribute('aria-pressed',String(aiMode));
-  toggle.textContent=aiMode?t('✓ ИИ Qwen · выключить|✓ Qwen ЖИ · өшіру'):t('Включить ИИ Qwen|Qwen ЖИ қосу');
-  aiHint.textContent=aiMode?t('На устройстве · может ошибаться|Құрылғыда · қателесуі мүмкін'):t('WebGPU · первая загрузка ≈ 500 МБ|WebGPU · алғашқы жүктеу ≈ 500 МБ');
+ let pending=false,stamp=0,replyMood='normal',gemHistory=[];
+ const gBtn=$('#geminiBtn'), gHint=$('#geminiHint');
+ function refreshGemini(){
+  if(!gBtn)return;
+  const ready=geminiReady(), cfg=geminiCfg();
+  gBtn.classList.toggle('on', ready);
+  const label = !ready ? t('Подключить Gemini|Gemini қосу')
+   : cfg.usingDefaultProxy ? 'Gemini AI'
+   : 'Gemini · ' + esc(cfg.proxy ? 'proxy' : cfg.model);
+  gBtn.innerHTML=icon('spark',14)+' '+label;
+  gHint.textContent=ready?t('Google Gemini активен|Google Gemini қосулы'):t('Офлайн-модель · нажми для Gemini API|Офлайн-модель · Gemini API үшін бас');
  }
- refreshAI();
- toggle.onclick=async()=>{
-  if(pending)return;
-  if(aiMode){aiMode=false;history=[];refreshAI();return}
-  toggle.disabled=true;
-  const progress=()=>{aiHint.textContent=t('Загрузка модели… |Модель жүктелуде… ')+localProgress};
-  progress();const timer=setInterval(progress,300);
-  try{await enableLocalCoach();aiMode=true;refreshAI()}
-  catch(err){aiHint.textContent=err.message==='WebGPU'?t('Нет WebGPU. Работают обычные советы.|WebGPU жоқ. Қалыпты кеңестер қолжетімді.'):t('Не удалось загрузить ИИ. Проверь интернет и память.|ЖИ жүктелмеді. Интернет пен жадты тексер.')}
-  finally{clearInterval(timer);toggle.disabled=false}
- };
- async function generateReply(q){
-  if(localBusy){say(t('Модель ещё занята, повтори через минуту.|Модель бос емес, кейін қайтала.'));return}
-  const id=++stamp;
-  pending=localBusy=true;
-  react('think','Думаю…|Ойланып тұрмын…',0);
-  const bubble=document.createElement('div');bubble.className='reply';
-  const label=document.createElement('b');label.textContent=names[buddy]+' · Qwen';
-  const answer=document.createTextNode('…');bubble.append(label,answer);chat.append(bubble);chat.scrollTop=chat.scrollHeight;
+ refreshGemini();
+ gBtn.onclick=()=>{if(!pending)geminiSettings(()=>coach(current))};
+ async function askGemini(q){
+  const id=++stamp; pending=true;
+  react('think','Gemini думает…|Gemini ойлануда…',0);
+  const dots=document.createElement('div');dots.className='typing';dots.innerHTML='<i></i><i></i><i></i>';
+  chat.append(dots);chat.scrollTop=chat.scrollHeight;
   const active=()=>chat.isConnected&&modal.open&&stamp===id;
   try{
-   const goal=current?current.text.slice(0,250)+' / '+(stepTitles(current)[current.done.indexOf(false)]||'✓'):'';
-   const messages=coachMessages(names[buddy],lang,goal,history,q);
-   const stream=await localEngine.chat.completions.create({messages,stream:true,max_tokens:220,temperature:0.55});
-   let result='';
-   for await(const part of stream){
-    if(!active()){localEngine.interruptGenerate();return}
-    result+=part.choices[0]?.delta?.content||'';
-    answer.data=result||'…';chat.scrollTop=chat.scrollHeight;
+   const contents=[...gemHistory.slice(-8),{role:'user',parts:[{text:q}]}];
+   const text=await callGemini({system:geminiSystemPrompt(current),contents,maxTokens:500,temperature:0.65});
+   if(!active())return;
+   dots.remove(); pending=false;
+   gemHistory=[...contents,{role:'model',parts:[{text}]}].slice(-10);
+   const line=document.createElement('div');line.className='reply';
+   const who=document.createElement('b');who.textContent=names[buddy]+' · Gemini';
+   line.append(who,document.createTextNode(text));
+   if(!current){
+    const b=document.createElement('button');b.textContent=t('Создать план|Жоспар құру');b.className='btn';
+    b.onclick=()=>{b.disabled=true;modal.close();makeDream(q)};
+    line.append(b);
    }
-   if(!result.trim())throw Error('empty');
-   if(active())history=[...history.slice(-2),{role:'user',content:q},{role:'assistant',content:result}];
-  }catch{
-   if(active()){answer.data=t('Ошибка ИИ. Повтори вопрос в обычном режиме.|ЖИ қатесі. Сұрақты қалыпты режимде қайтала.');aiMode=false;refreshAI()}
-  }finally{localBusy=false;if(active()){pending=false;react('wave','Я здесь!|Осындамын!')}}
+   chat.append(line);chat.scrollTop=chat.scrollHeight;
+   react('happy','Есть идея!|Бір ойым бар!');
+  }catch(err){
+   if(!active())return;
+   dots.remove(); pending=false;
+   const line=document.createElement('div');line.className='reply';
+   const who=document.createElement('b');who.textContent='Gemini API';
+   line.append(who,document.createTextNode(t('Не удалось связаться с Gemini: |Gemini-мен байланыс болмады: ')+(err?.message||'')+'\n'+t('Отвечаю через локальную модель.|Жергілікті модель арқылы жауап беремін.')));
+   chat.append(line);chat.scrollTop=chat.scrollHeight;
+   react('normal','Я здесь!|Осындамын!');
+   fallbackLocal(q);
+  }
  }
  function say(text,mine=false,button='',action,instant=false){
   if(!mine&&!instant){
@@ -2226,7 +2389,7 @@ function coach(r){
   chat.append(line);chat.scrollTop=chat.scrollHeight
  }
  function start(){
-  history=[];chat.replaceChildren();stamp++;pending=false;
+  gemHistory=[];chat.replaceChildren();stamp++;pending=false;
   react('wave','Привет!|Сәлем!',3500);
   say(t('Привет! Я |Сәлем! Мен ')+names[buddy]+'. '+t(current?'Могу упростить шаг, найти бесплатный вариант или перенести задачу. Что тебе сейчас мешает?|Қадамды жеңілдетемін, тегін жол ұсынамын немесе тапсырманы ауыстырамын. Қазір не кедергі?':'Расскажи, о чём мечтаешь и что мешает начать. Я подберу три шага и предложу даты.|Арманың мен кедергіңді айт. Үш қадам мен күндерді ұсынамын.'),false,'',null,true);
   $('#quick').innerHTML=(current?['Что дальше?|Келесі қадам','У меня 5 минут|5 минут бар','Нет денег|Ақшам жоқ','Перенеси на завтра|Ертеңге ауыстыр']:examples.map(x=>x[2])).map((s,i)=>`<button data-index="${i}" class="chip">${current?t(s):t(examples[i][1])}</button>`).join('');
@@ -2235,9 +2398,7 @@ function coach(r){
  if($('#context'))$('#context').onchange=e=>{current=routes.find(x=>x.id===e.target.value);start()};
  ask.oninput=()=>{if(!pending)react('think','Слушаю…|Тыңдап тұрмын…',1500)};
  start();
- $('.question').onsubmit=e=>{
-  e.preventDefault();const q=ask.value.trim();if(!q||pending)return;const quick=e.target.dataset.quick==='1';ask.value='';say(q,true);store('met',true);dashboard();
-  if(aiMode&&!quick){generateReply(q);return}
+ function fallbackLocal(q){
   const intent=requestType(q),g=analyze(q);
   replyMood=(intent==='hello'||intent==='support')?'wave':(intent==='status'||current?.done.every(Boolean))?'happy':'normal';
   if(intent==='hello'){say(t('Привет! Напиши свою мечту или спроси «Что дальше?», «Как начать бесплатно?», «Какой мой прогресс?».|Сәлем! Арманыңды жаз немесе «Келесі қадам?», «Тегін бастау», «Нәтиже» деп сұра.'));return}
@@ -2263,6 +2424,13 @@ function coach(r){
   if(intent==='friend'){show(t('Задай другу вопрос из плана. |Жоспардағы сұрақты досыңа қой. ')+c[8]);return}
   if(intent==='focus'){show(titles[i]+' · '+labelDate(initDates(o)[i])+'. '+(i===0?o.topic==='photo'?t('Открой видоискатель в плане. Наведи кольцо на звезду и сохрани кадр.|Жоспардағы көріністапқышты аш. Шеңберді жұлдызға бағыттап, кадрды сақта.'):c[o.limits.includes('tools')?3:2]:c[i===1?5:7]));return}
   say(t('Не уверен, что понял. Могу подсказать следующий шаг, упростить его, проверить прогресс или изменить даты.|Түсінбедім. Келесі қадамды ұсына аламын, жеңілдетемін, нәтижені тексеремін немесе күндерді өзгертемін.'))
+ }
+ $('.question').onsubmit=e=>{
+  e.preventDefault();const q=ask.value.trim();if(!q||pending)return;
+  const quick=e.target.dataset.quick==='1';
+  ask.value='';say(q,true);store('met',true);dashboard();
+  if(geminiReady() && !(quick && current)){ askGemini(q); return; }
+  fallbackLocal(q);
  }
 }
 function makeDream(text){
